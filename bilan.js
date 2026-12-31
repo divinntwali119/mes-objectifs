@@ -38,7 +38,7 @@ const quotePool = () => [...(S.quotes || []), ...BUILTIN_QUOTES];
 const quoteAt = i => { const p = quotePool(); return p[((i % p.length) + p.length) % p.length]; };
 function heroQuote(dayN) {
   const q = quoteAt(dayN);
-  return `${esc(q.text)}${q.by ? `<span class="by">— ${esc(q.by)}</span>` : ''}`;
+  return `${esc(q.text)}${q.by ? `<span class="by">${esc(q.by)}</span>` : ''}`;
 }
 
 /* ---------- activité (tout ce qui est daté) ---------- */
@@ -164,11 +164,11 @@ function bBook() {
     <label style="display:flex;gap:10px;align-items:center;margin-bottom:16px"><input type="checkbox" data-bchange="quotes" ${S.bookQuotes === false ? '' : 'checked'}> Ajouter des citations au fil du livre</label>
     <button class="btn primary" style="width:100%" data-action="b-book">Ouvrir mon livre</button></div>
     <div class="sec"><h2>Citation du jour</h2><button class="btn small" data-action="b-quote-next">Une autre</button></div>
-    <div class="card"><p class="qd">« ${esc(q.text)} »</p>${q.by ? `<p class="hint" style="margin:8px 0 0">— ${esc(q.by)}</p>` : ''}</div>
+    <div class="card"><p class="qd">« ${esc(q.text)} »</p>${q.by ? `<p class="hint" style="margin:8px 0 0">${esc(q.by)}</p>` : ''}</div>
     <div class="sec"><h2>Mes citations</h2><span class="hint" style="margin:0">${mine.length}</span></div>
     <form class="card" data-form="add-quote"><div class="field"><label for="qText">Ajouter une citation</label><textarea id="qText" name="text" style="min-height:70px" required></textarea></div>
       <div class="field"><label for="qBy">Auteur (facultatif)</label><input type="text" id="qBy" name="by"></div><button class="btn" style="width:100%">Ajouter</button></form>
-    ${mine.map(x => `<div class="card"><p>« ${esc(x.text)} »</p>${x.by ? `<p class="hint" style="margin:6px 0 0">— ${esc(x.by)}</p>` : ''}
+    ${mine.map(x => `<div class="card"><p>« ${esc(x.text)} »</p>${x.by ? `<p class="hint" style="margin:6px 0 0">${esc(x.by)}</p>` : ''}
       <div class="actions"><button class="btn small danger" data-action="b-quote-del" data-id="${x.id}">Supprimer</button></div></div>`).join('')}
     ${mine.length ? '<p class="hint">Tes citations passent en premier, sur l\'accueil et dans le livre.</p>' : '<p class="hint">Tes citations passeront en premier sur l\'accueil et dans le livre. Il y en a déjà ' + BUILTIN_QUOTES.length + ' prêtes.</p>'}`;
 }
@@ -177,7 +177,7 @@ function bBook() {
 function bookHTML() {
   const y = new Date().getFullYear(), e = esc, title = S.bookTitle || `Mon année ${y}`, withQ = S.bookQuotes !== false;
   let qi = (S.quotes || []).length ? 0 : 3;
-  const quote = () => { if (!withQ) return ''; const x = quoteAt(qi++); return `<blockquote><p>« ${e(x.text)} »</p>${x.by ? `<cite>— ${e(x.by)}</cite>` : ''}</blockquote>`; };
+  const quote = () => { if (!withQ) return ''; const x = quoteAt(qi++); return `<blockquote><p>« ${e(x.text)} »</p>${x.by ? `<cite>${e(x.by)}</cite>` : ''}</blockquote>`; };
   const month = ds => parse(ds + '-01').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
   const chapter = (g, i) => {
     const s = stats(g), c = cat(g.cat);
