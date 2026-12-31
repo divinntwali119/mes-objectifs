@@ -131,7 +131,7 @@ function bWeek() {
     <div class="sec"><h2>Ma semaine</h2></div>
     <div class="seg" role="group" aria-label="Note de la semaine">${[1, 2, 3, 4, 5].map(v => `<button class="${r._rating === v ? 'on' : ''}" data-action="b-rate" data-v="${v}" data-wk="${wk}" aria-pressed="${r._rating === v}">${v}</button>`).join('')}</div><p class="hint" style="margin:-12px 0 18px">1 : semaine difficile · 5 : semaine excellente</p>
     ${S.questions.map((q, i) => `<div class="field"><label for="q${i}">${esc(q)}</label><textarea id="q${i}" data-rq="${i}" data-wk="${wk}">${esc(r[q] || '')}</textarea></div>`).join('')}
-    ${S.questions.length ? '' : '<p class="empty">Aucune question. Ajoutes-en dans les réglages.</p>'}
+    ${S.questions.length ? '<p class="hint" id="rvSaved" role="status">Écris ta réponse dans chaque case : elle s\'enregistre toute seule.</p>' : '<p class="empty">Aucune question. Ajoute-en dans Réglages, « Questions du bilan ».</p>'}
     ${past.length ? `<div class="sec"><h2>Bilans précédents</h2></div>${past.map(k => { const rv = S.reviews[k]; return `<details class="past"><summary>Semaine du ${dateFR(k)}${rv._rating ? ` · ${rv._rating}/5` : ''}</summary>${Object.entries(rv).filter(([q, v]) => q[0] !== '_' && v && v.trim()).map(([q, v]) => `<p><b>${esc(q)}</b>${esc(v)}</p>`).join('')}</details>`; }).join('')}` : ''}`;
 }
 function bHabits() {
@@ -270,4 +270,5 @@ document.addEventListener('input', ev => {
   const i = ev.target.dataset.rq; if (i === undefined) return;
   const wk = ev.target.dataset.wk, r = (S.reviews[wk] = S.reviews[wk] || {});
   r[S.questions[+i]] = ev.target.value; save();
+  const m = document.getElementById('rvSaved'); if (m) m.textContent = 'Enregistré à ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '.';
 });
