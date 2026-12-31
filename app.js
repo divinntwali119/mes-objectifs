@@ -176,7 +176,9 @@ const stepBtn = (g, st, i) => `<button class="step ${st.done ? 'on' : ''}" data-
   <span class="box">${st.done ? ic('check', 16) : ''}</span><span>${esc(st.text)}</span></button>`;
 
 /* ---------- carte d'accueil (image qui varie) ---------- */
-const HEROES = [['auto', 'Automatique (change chaque jour)'], ['sommet', 'Sommet (photo)'], ['montagne', 'Montagne'], ['dunes', 'Dunes'], ['ocean', 'Océan'], ['none', 'Aucune image']];
+// Pour ajouter une photo : mets le fichier dans le dossier, ajoute une ligne ici et dans sw.js (FILES).
+const PHOTOS = { sommet: ['Sommet', 'sommet.jpg'], desert: ['Désert au lever du soleil', 'photo-dunes.jpg'], mer: ['Falaise au coucher du soleil', 'photo-ocean.jpg'] };
+const HEROES = [['auto', 'Automatique (une photo différente chaque jour)'], ...Object.entries(PHOTOS).map(([k, v]) => [k, 'Photo : ' + v[0]]), ['montagne', 'Dessin : montagne'], ['dunes', 'Dessin : dunes'], ['ocean', 'Dessin : océan'], ['none', 'Aucune image']];
 const QUOTES = ["Un petit pas aujourd'hui vaut mieux qu'un grand plan oublié.", 'Chaque jour tenu te rapproche du sommet.', "Tu n'as pas besoin d'aller vite, seulement de continuer.", 'Ce que tu répètes devient ce que tu es.', "Avance sur une seule chose aujourd'hui.", 'On atteint le sommet un pas après l\'autre.', 'Ta régularité parlera plus fort que ta motivation.'];
 const SKIES = { // [haut, milieu, bas, étoiles, soleil/lune]
   aube: ['#2b3a67', '#d98a6b', '#f6c48f'], jour: ['#3f87c9', '#8ec5ec', '#e6f3fb'],
@@ -203,8 +205,8 @@ function scene(kind) {
 function hero(y, dayN, total) {
   let k = S.hero || 'auto';
   if (k === 'none') return `<div class="year"><div class="row"><span>${y}</span><span>Jour ${dayN} sur ${total}</span></div><div class="bar"><i style="width:${dayN / total * 100}%"></i></div></div>`;
-  if (k === 'auto') k = ['sommet', 'montagne', 'dunes', 'ocean'][dayN % 4];
-  const art = k === 'sommet' ? '<img src="sommet.jpg" alt="" width="735" height="511">' : scene(k);
+  if (k === 'auto') { const ks = Object.keys(PHOTOS); k = ks[dayN % ks.length]; }
+  const art = PHOTOS[k] ? `<img src="${PHOTOS[k][1]}" alt="">` : scene(k);
   return `<section class="hero">${art}<div class="hero-txt"><p class="quote">${QUOTES[dayN % QUOTES.length]}</p>
     <div class="row"><span>${y}</span><span>Jour ${dayN} sur ${total}</span></div><div class="bar"><i style="width:${dayN / total * 100}%"></i></div></div></section>`;
 }
