@@ -161,6 +161,8 @@ function bBook() {
   return `<div class="card"><h3 style="font-size:17px;margin-bottom:6px">Mon livre de l'année</h3>
     <p class="hint" style="margin:0 0 14px">Rassemble tes objectifs, ta progression, tes bilans de chaque semaine, les conclusions sur tes habitudes et des citations. Tu peux le lire ici, l'imprimer ou l'enregistrer en PDF.</p>
     <div class="field"><label for="bTitle">Titre du livre</label><input type="text" id="bTitle" data-bchange="title" value="${esc(S.bookTitle || '')}" placeholder="Mon année ${y}"></div>
+    <div class="field"><label for="bPreface">Ma préface (facultatif)</label><textarea id="bPreface" data-bchange="preface" placeholder="Pourquoi j'écris ce livre, ce que j'espère de cette année…">${esc(S.bookPreface || '')}</textarea></div>
+    <div class="field"><label for="bEpilogue">Mon mot de fin (facultatif)</label><textarea id="bEpilogue" data-bchange="epilogue" placeholder="Ce que je retiens, ce que je me promets pour la suite…">${esc(S.bookEpilogue || '')}</textarea></div>
     <label style="display:flex;gap:10px;align-items:center;margin-bottom:16px"><input type="checkbox" data-bchange="quotes" ${S.bookQuotes === false ? '' : 'checked'}> Ajouter des citations au fil du livre</label>
     <button class="btn primary" style="width:100%" data-action="b-book">Ouvrir mon livre</button></div>
     <div class="sec"><h2>Citation du jour</h2><button class="btn small" data-action="b-quote-next">Une autre</button></div>
@@ -217,12 +219,14 @@ function bookHTML() {
     .end{text-align:center;padding:80px 0}
   </style></head><body>
   <div class="cover"><p class="kicker">Livre de l'année</p><h1>${e(title)}</h1>${S.name ? `<p>par ${e(S.name)}</p>` : ''}<p>${y}</p><p style="margin-top:40px;font-size:14px">Généré le ${parse(todayStr()).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</p>${quote()}</div>
+  ${S.bookPreface && S.bookPreface.trim() ? `<section class="chap pre"><p class="kicker">Avant de commencer</p><h2>Préface</h2><p>${e(S.bookPreface.trim()).replace(/\n/g, '<br>')}</p></section>` : ''}
   <div class="part"><h2>Mes objectifs</h2><p>${S.goals.length ? `${S.goals.length} ${plural(S.goals.length, 'objectif', 'objectifs')} : ${S.goals.filter(isComplete).length} atteint${S.goals.filter(isComplete).length > 1 ? 's' : ''}.` : "Aucun objectif n'a encore été enregistré."}</p></div>
   ${S.goals.map(chapter).join('')}
   <section class="chap"><p class="kicker">Ce que j'ai appris</p><h2>Mes habitudes</h2>
     ${ins.length ? `<ul class="l">${ins.map(x => `<li>${e(x)}</li>`).join('')}</ul>` : '<p>Pas encore assez de données pour tirer des conclusions.</p>'}${quote()}</section>
   ${reviews.length ? `<section class="chap"><p class="kicker">Journal</p><h2>Mes semaines</h2>${reviews.map(k => { const r = S.reviews[k]; return `<div class="week"><h4>Semaine du ${dateFR(k)}${r._rating ? ' · ' + r._rating + '/5' : ''}</h4>${Object.entries(r).filter(([q, v]) => q[0] !== '_' && v && v.trim()).map(([q, v]) => `<p><b>${e(q)}</b>${e(v).replace(/\n/g, '<br>')}</p>`).join('')}</div>`; }).join('')}${quote()}</section>` : ''}
   ${doneTasks.length ? `<section class="chap"><p class="kicker">Au quotidien</p><h2>Tâches accomplies</h2><p>${doneTasks.length} ${plural(doneTasks.length, 'tâche terminée', 'tâches terminées')}.</p><ul class="l">${doneTasks.slice(-40).map(t => `<li>${e(t.title)}${t.doneAt ? ` <small>(${dateFR(t.doneAt)})</small>` : ''}</li>`).join('')}</ul></section>` : ''}
+  ${S.bookEpilogue && S.bookEpilogue.trim() ? `<section class="chap pre"><p class="kicker">Pour conclure</p><h2>Mot de fin</h2><p>${e(S.bookEpilogue.trim()).replace(/\n/g, '<br>')}</p></section>` : ''}
   <div class="end">${quote() || '<p>Fin du livre.</p>'}<p style="margin-top:40px;color:#777">À suivre…</p></div></body></html>`;
 }
 function openBook() {
@@ -264,9 +268,14 @@ document.addEventListener('change', ev => {
   const t = ev.target, k = t.dataset.bchange; if (!k) return;
   if (k === 'title') S.bookTitle = t.value.trim();
   if (k === 'quotes') S.bookQuotes = t.checked;
+  if (k === 'preface') S.bookPreface = t.value;
+  if (k === 'epilogue') S.bookEpilogue = t.value;
   save();
 });
 document.addEventListener('input', ev => {
+  const bk = ev.target.dataset.bchange;
+  if (bk === 'preface') { S.bookPreface = ev.target.value; save(); return; }
+  if (bk === 'epilogue') { S.bookEpilogue = ev.target.value; save(); return; }
   const i = ev.target.dataset.rq; if (i === undefined) return;
   const wk = ev.target.dataset.wk, r = (S.reviews[wk] = S.reviews[wk] || {});
   r[S.questions[+i]] = ev.target.value; save();
