@@ -6,6 +6,7 @@ const addDays = (ds, n) => { const d = parse(ds); d.setDate(d.getDate() + n); re
 const DAYNAMES = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const shortFR = ds => parse(ds).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 const plural = (n, a, b) => n > 1 ? b : a;
+const unitN = (u, n) => (u && n === 1 && /s$/.test(u)) ? u.slice(0, -1) : u; // « 1 livres » -> « 1 livre »
 
 /* ---------- citations ---------- */
 const BUILTIN_QUOTES = [
@@ -224,7 +225,7 @@ function bookHTML() {
       <p class="status">${s.complete ? 'Objectif atteint' : Math.round(s.pct * 100) + ' % accompli'}${g.status === 'paused' ? ' (en pause)' : g.status === 'archived' ? ' (archivé)' : ''} · du ${dateFR(g.start)} au ${dateFR(g.end)}</p>
       <div class="bar"><i style="width:${s.pct * 100}%"></i></div>
       ${g.why ? `<h3>Pourquoi cet objectif</h3><p>${para(g.why)}</p>` : ''}${body}
-      ${months.length ? `<h3>Mois par mois</h3><table>${months.map(m => `<tr><td>${month(m)}</td><td>${num(by[m])}${g.type === 'number' ? ' ' + e(g.unit) : ' fois'}</td></tr>`).join('')}</table>` : ''}
+      ${months.length ? `<h3>Mois par mois</h3><table>${months.map(m => `<tr><td>${month(m)}</td><td>${num(by[m])}${g.type === 'number' ? ' ' + e(unitN(g.unit, by[m])) : ' fois'}</td></tr>`).join('')}</table>` : ''}
       ${g.reward ? `<p class="reward">Ma récompense : ${e(g.reward)}</p>` : ''}${quote()}</section>`;
   };
   const pre = (S.bookPreface || '').trim(), epi = (S.bookEpilogue || '').trim();

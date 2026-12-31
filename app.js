@@ -104,7 +104,8 @@ function paceText(g, s) {
   if (g.type === 'check') return `À faire avant le ${dateFR(g.end)}`;
   if (daysBetween(todayStr(), g.end) < 0) return 'Échéance passée';
   if (s.gap >= -s.total * 0.02) return s.gap > s.total * 0.05 ? 'En avance' : 'Dans le rythme';
-  return `En retard de ${num(Math.ceil(-s.gap))} ${unitOf(g)}`.trim();
+  const late = Math.ceil(-s.gap), unit = g.type === 'steps' ? (late < 2 ? 'étape' : 'étapes') : unitN(unitOf(g), late);
+  return `En retard de ${num(late)} ${unit}`.trim();
 }
 function deadlineText(g, s) {
   const d = daysBetween(todayStr(), g.end);
@@ -224,7 +225,7 @@ function hero(y, dayN, total) {
   let k = S.hero || 'auto';
   if (k === 'none') return `<div class="year"><div class="row"><span>${y}</span><span>Jour ${dayN} sur ${total}</span></div><div class="bar"><i style="width:${dayN / total * 100}%"></i></div></div>`;
   const art = heroArt(heroKey(dayN));
-  return `<section class="hero">${art}<div class="hero-txt"><p class="quote">${heroQuote(dayN)}</p>
+  return `<section class="hero">${art}<p class="quote">${heroQuote(dayN)}</p><div class="hero-txt">
     <div class="glass-panel slim"><div class="row"><span>${y}</span><span>Jour ${dayN} sur ${total}</span></div><div class="bar"><i style="width:${dayN / total * 100}%"></i></div></div></div></section>`;
 }
 
