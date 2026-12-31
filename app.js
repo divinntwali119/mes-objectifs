@@ -73,7 +73,7 @@ function load() {
 }
 let S = load();
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
-const ui = { tab: 'today', filter: 'active' };
+const ui = { tab: 'today', filter: 'active', sort: 'manual', catf: 'all', reorder: false };
 const cat = id => S.categories.find(c => c.id === id);
 const goal = id => S.goals.find(g => g.id === id);
 
@@ -101,6 +101,13 @@ function paceText(g, s) {
   if (daysBetween(todayStr(), g.end) < 0) return 'Échéance passée';
   if (s.gap >= -s.total * 0.02) return s.gap > s.total * 0.05 ? 'En avance' : 'Dans le rythme';
   return `En retard de ${num(Math.ceil(-s.gap))} ${unitOf(g)}`.trim();
+}
+function deadlineText(g, s) {
+  const d = daysBetween(todayStr(), g.end);
+  if (s.complete) return 'Terminé';
+  if (d < 0) return `Échéance dépassée (${dateFR(g.end)})`;
+  if (d === 0) return "Échéance aujourd'hui";
+  return `Échéance ${dateFR(g.end)} · ${d} jour${d > 1 ? 's' : ''} restant${d > 1 ? 's' : ''}`;
 }
 function habitPeriodCount(g) {
   const k = periodKey(g.freq, todayStr());
@@ -132,7 +139,7 @@ function card(g, mode) {
   const s = stats(g), c = cat(g.cat);
   let extra = '';
   if (mode === 'today') extra = quick(g, s);
-  const mv = mode === 'list' ? `
+  const mv = mode === 'list' && ui.reorder && ui.sort === 'manual' ? `
     <div style="display:flex"><button class="ibtn" data-action="up" data-id="${g.id}" aria-label="Monter">${ic('up', 18)}</button>
     <button class="ibtn" data-action="down" data-id="${g.id}" aria-label="Descendre">${ic('down', 18)}</button></div>` : '';
   const detail = g.type === 'number' ? `${num(s.done)} / ${num(s.total)} ${esc(g.unit)}` :
@@ -143,6 +150,7 @@ function card(g, mode) {
       <button class="card-main" data-action="open" data-id="${g.id}">
         <div class="card-title">${esc(g.title)}</div>
         <div class="meta">${c ? `<span class="dot" style="background:${c.color}"></span>${esc(c.name)} · ` : ''}${esc(detail)}</div>
+        ${mode === 'list' ? `<div class="meta">${deadlineText(g, s)}</div>` : ''}
       </button>${mv}
     </div>
     <div class="bar" role="progressbar" aria-valuenow="${Math.round(s.pct * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${s.pct * 100}%"></i></div>
@@ -243,21 +251,51 @@ function filterGoals(f) {
     return g.status === 'active' && !isComplete(g);
   });
 }
+const SORTS = [['manual', 'Mon ordre'], ['deadline', 'Échéance proche'], ['late', 'En retard d\'abord'], ['progress', 'Moins avancés d\'abord']];
+function sortGoals(list) {
+  const l = [...list], st = g => stats(g);
+  if (ui.sort === 'deadline') l.sort((a, b) => a.end.localeCompare(b.end));
+  if (ui.sort === 'progress') l.sort((a, b) => st(a).pct - st(b).pct);
+  if (ui.sort === 'late') l.sort((a, b) => st(a).gap / st(a).total - st(b).gap / st(b).total);
+  return l;
+}
+function summary() {
+  const all = S.goals.filter(g => g.status !== 'archived');
+  if (!all.length) return '';
+  const done = all.filter(isComplete).length;
+  const act = all.filter(g => isActive(g) && !isComplete(g));
+  const late = act.filter(g => { const s = stats(g); return s.started && s.gap < -s.total * 0.02; }).length;
+  const avg = all.reduce((a, g) => a + stats(g).pct, 0) / all.length;
+  return `<section class="summary" aria-label="Résumé"><div class="stats">
+    <div><b>${act.length}</b><span>en cours</span></div><div><b>${done}</b><span>atteints</span></div><div><b>${late}</b><span>en retard</span></div></div>
+    <div class="pace" style="margin:0 0 8px"><span>Progression moyenne</span><span>${Math.round(avg * 100)} %</span></div>
+    <div class="bar"><i style="width:${avg * 100}%"></i></div></section>`;
+}
 function viewList() {
-  const list = filterGoals(ui.filter);
+  const base = filterGoals(ui.filter);
+  const catKey = g => cat(g.cat) ? g.cat : 'none';
+  const present = S.categories.filter(c => base.some(g => catKey(g) === c.id));
+  const hasNone = base.some(g => catKey(g) === 'none');
+  if (ui.catf !== 'all' && !present.some(c => c.id === ui.catf) && !(ui.catf === 'none' && hasNone)) ui.catf = 'all';
+  const list = sortGoals(ui.catf === 'all' ? base : base.filter(g => catKey(g) === ui.catf));
   const seg = `<div class="seg">${FILTERS.map(([k, l]) => `<button class="${ui.filter === k ? 'on' : ''}" data-action="filter" data-k="${k}">${l} (${filterGoals(k).length})</button>`).join('')}</div>`;
+  const chips = present.length + (hasNone ? 1 : 0) > 1 ? `<div class="seg small"><button class="${ui.catf === 'all' ? 'on' : ''}" data-action="catf" data-k="all">Toutes</button>
+    ${present.map(c => `<button class="${ui.catf === c.id ? 'on' : ''}" data-action="catf" data-k="${c.id}"><span class="dot" style="background:${c.color};display:inline-block;margin-right:6px"></span>${esc(c.name)}</button>`).join('')}
+    ${hasNone ? `<button class="${ui.catf === 'none' ? 'on' : ''}" data-action="catf" data-k="none">Sans catégorie</button>` : ''}</div>` : '';
+  const tools = base.length > 1 ? `<div class="tools"><select data-change="sort" aria-label="Trier les objectifs">${SORTS.map(([k, l]) => `<option value="${k}" ${ui.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    ${ui.sort === 'manual' ? `<button class="btn ${ui.reorder ? 'primary' : ''}" data-action="toggle-reorder">${ui.reorder ? 'Terminé' : 'Réorganiser'}</button>` : ''}</div>` : '';
   let body = '';
   if (!list.length) body = S.goals.length ? `<p class="empty">Rien ici pour l'instant.</p>` : emptyState("Tu n'as pas encore d'objectif.");
+  else if (ui.sort !== 'manual') body = list.map(g => card(g, 'list')).join('');
   else {
-    const groups = [...S.categories.map(c => c.id), null];
-    body = groups.map(id => {
-      const gs = list.filter(g => (cat(g.cat) ? g.cat : null) === id);
+    body = [...S.categories.map(c => c.id), 'none'].map(id => {
+      const gs = list.filter(g => catKey(g) === id);
       if (!gs.length) return '';
-      const c = cat(id);
-      return `<div class="sec"><h2>${c ? esc(c.name) : 'Sans catégorie'}</h2></div>${gs.map(g => card(g, 'list')).join('')}`;
+      const c = cat(id), avg = gs.reduce((a, g) => a + stats(g).pct, 0) / gs.length;
+      return `<div class="sec"><h2>${c ? esc(c.name) : 'Sans catégorie'}</h2><span class="hint" style="margin:0">${gs.length} · ${Math.round(avg * 100)} %</span></div>${gs.map(g => card(g, 'list')).join('')}`;
     }).join('');
   }
-  return `<header class="top"><div class="sec" style="margin:0"><h1 class="hello">Objectifs</h1><button class="btn small" data-action="new">${ic('plus', 16)} Nouveau</button></div></header>${seg}${body}`;
+  return `<header class="top"><div class="sec" style="margin:0"><h1 class="hello">Objectifs</h1><button class="btn small" data-action="new">${ic('plus', 16)} Nouveau</button></div></header>${summary()}${seg}${chips}${tools}${body}`;
 }
 function weekActions(wk) {
   const end = fmt(new Date(parse(wk).getTime() + 6 * DAY));
@@ -417,6 +455,8 @@ document.addEventListener('click', e => {
   switch (a) {
     case 'tab': ui.tab = b.dataset.k; render(); scrollTo(0, 0); break;
     case 'filter': ui.filter = b.dataset.k; render(); break;
+    case 'catf': ui.catf = b.dataset.k; render(); break;
+    case 'toggle-reorder': ui.reorder = !ui.reorder; render(); break;
     case 'new': openSheet(() => form()); break;
     case 'open': openSheet(() => detail(id)); break;
     case 'edit': openSheet(() => form(id)); break;
@@ -468,6 +508,7 @@ document.addEventListener('change', e => {
   if (k === 'name') { S.name = t.value.trim(); S.nameSet = true; }
   if (k === 'theme') S.theme = t.value;
   if (k === 'hero') S.hero = t.value;
+  if (k === 'sort') { ui.sort = t.value; render(); return; }
   if (k === 'cat-name' && c) c.name = t.value.trim() || c.name;
   if (k === 'cat-color' && c) c.color = t.value;
   if (k === 'questions') S.questions = t.value.split('\n').map(s => s.trim()).filter(Boolean);
