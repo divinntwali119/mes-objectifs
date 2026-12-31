@@ -265,6 +265,36 @@ function taskRow(t) {
     <button class="tick" data-action="task-toggle" data-id="${t.id}" aria-label="${t.done ? 'Remettre à faire' : 'Marquer comme fait'}"><span class="box ${t.done ? 'on' : ''}">${t.done ? ic('check', 16) : ''}</span></button>
     <button class="task-main" data-action="task-open" data-id="${t.id}"><span class="task-title">${esc(t.title)}</span>${meta ? `<span class="meta" style="margin:0">${meta}</span>` : ''}</button></div>`;
 }
+/* Cocher une tâche liée fait avancer son objectif ; la décocher annule. */
+function applyTask(t) {
+  const g = t.goal && goal(t.goal);
+  if (!g || g.status === 'archived') return false;
+  const before = stats(g).complete; let ok = false;
+  if (g.type === 'habit') { g.log.push({ d: todayStr(), t: t.id }); ok = true; }
+  else if (g.type === 'number') { const v = parseFloat(String(t.qty).replace(',', '.')); if (v > 0) { g.log.push({ d: todayStr(), v, t: t.id }); ok = true; } }
+  else if (g.type === 'steps') { const st = g.steps.find(x => !x.done); if (st) { st.done = true; st.doneAt = todayStr(); t.step = st.text; ok = true; } }
+  else if (!g.done) { g.done = true; g.doneAt = todayStr(); ok = true; }
+  if (!ok) return false;
+  t.appliedTo = g.id;
+  return !before && stats(g).complete ? 'done' : true;
+}
+function revertTask(t) {
+  const g = t.appliedTo && goal(t.appliedTo), step = t.step;
+  t.appliedTo = undefined; t.step = undefined;
+  if (!g) return;
+  g.log = g.log.filter(l => l.t !== t.id);
+  if (g.type === 'steps' && step) { const st = g.steps.find(x => x.text === step && x.done); if (st) { st.done = false; st.doneAt = undefined; } }
+  if (g.type === 'check' && g.done) { g.done = false; g.doneAt = undefined; }
+}
+function updateGoalHint(form) {
+  const g = goal(form.elements.goal.value), hint = form.querySelector('.goal-hint'), qty = form.querySelector('.qty');
+  if (!hint) return;
+  const txt = !g ? '' : g.type === 'habit' ? "Cocher cette tâche ajoutera 1 fois à l'objectif." :
+    g.type === 'number' ? `Cocher cette tâche ajoutera la quantité indiquée${g.unit ? ' (en ' + g.unit + ')' : ''}.` :
+    g.type === 'steps' ? "Cocher cette tâche validera la prochaine étape de l'objectif." : "Cocher cette tâche marquera l'objectif comme accompli.";
+  hint.textContent = txt; hint.hidden = !txt;
+  if (qty) qty.hidden = !(g && g.type === 'number');
+}
 const byDue = (a, b) => (a.due || '').localeCompare(b.due || '');
 function viewTasks() {
   const t0 = todayStr(), open = S.tasks.filter(t => !t.done), done = S.tasks.filter(t => t.done).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
@@ -275,6 +305,8 @@ function viewTasks() {
       <div class="field"><label for="tTitle">Nouvelle tâche</label><input type="text" id="tTitle" name="title" placeholder="Ex. : Appeler le comptable" required></div>
       <div class="two"><div class="field"><label for="tDue">Pour le</label><input type="date" id="tDue" name="due" value="${t0}"></div>
         <div class="field"><label for="tGoal">Objectif lié</label><select id="tGoal" name="goal"><option value="">Aucun</option>${goals.map(g => `<option value="${g.id}">${esc(g.title)}</option>`).join('')}</select></div></div>
+      <div class="field qty" hidden><label for="tQty">Quantité ajoutée</label><input type="number" step="any" inputmode="decimal" id="tQty" name="qty" value=""></div>
+      <p class="hint goal-hint" hidden style="margin:-4px 0 14px"></p>
       <button class="btn primary" style="width:100%">${ic('plus', 18)} Ajouter</button></form>
     ${sec('En retard', open.filter(t => t.due && t.due < t0).sort(byDue))}${sec("Aujourd'hui", open.filter(t => t.due === t0))}${sec('À venir', open.filter(t => t.due && t.due > t0).sort(byDue))}${sec('Sans date', open.filter(t => !t.due))}
     ${done.length ? `<div class="sec"><h2>Terminées</h2><button class="btn small" data-action="clear-done">Effacer</button></div><div class="card tasks">${done.slice(0, 15).map(taskRow).join('')}</div>` : ''}`;
@@ -286,8 +318,11 @@ function taskForm(id) {
     <div class="field"><label for="eTitle">Tâche</label><input type="text" id="eTitle" name="title" value="${esc(t.title)}" required></div>
     <div class="two"><div class="field"><label for="eDue">Pour le</label><input type="date" id="eDue" name="due" value="${t.due || ''}"></div>
       <div class="field"><label for="eGoal">Objectif lié</label><select id="eGoal" name="goal"><option value="">Aucun</option>${S.goals.filter(g => g.status !== 'archived').map(g => `<option value="${g.id}" ${t.goal === g.id ? 'selected' : ''}>${esc(g.title)}</option>`).join('')}</select></div></div>
+    <div class="field qty" hidden><label for="eQty">Quantité ajoutée</label><input type="number" step="any" inputmode="decimal" id="eQty" name="qty" value="${esc(t.qty || '')}"></div>
+      <p class="hint goal-hint" hidden style="margin:-4px 0 14px"></p>
     <button class="btn primary" style="width:100%">Enregistrer</button></form>
     <div class="grid-actions"><button class="btn danger" data-action="task-del" data-id="${t.id}">${ic('trash', 18)} Supprimer</button></div>`;
+  updateGoalHint($('form[data-form=task]'));
 }
 const FILTERS = [['active', 'Actifs'], ['done', 'Atteints'], ['paused', 'En pause'], ['archived', 'Archivés']];
 function filterGoals(f) {
@@ -406,6 +441,7 @@ function render() {
   $('#app').innerHTML = views[ui.tab]();
   renderNav();
   applyTheme();
+  document.querySelectorAll('#app form select[name=goal]').forEach(sel => updateGoalHint(sel.form));
   if ($('#sheet').open && ui.sheet) ui.sheet();
 }
 function applyTheme() {
@@ -510,7 +546,14 @@ document.addEventListener('click', e => {
   switch (a) {
     case 'tab': ui.tab = b.dataset.k; render(); scrollTo(0, 0); break;
     case 'filter': ui.filter = b.dataset.k; render(); break;
-    case 'task-toggle': { const t = task(id); t.done = !t.done; t.doneAt = t.done ? todayStr() : undefined; save(); render(); break; }
+    case 'task-toggle': {
+      const t = task(id); t.done = !t.done; t.doneAt = t.done ? todayStr() : undefined;
+      const r = t.done ? applyTask(t) : (revertTask(t), false);
+      save(); render();
+      if (r === 'done') { const g = goal(t.appliedTo); toast(`Objectif atteint : ${g.title}${g.reward ? '. Ta récompense : ' + g.reward : ''}`, 5000); }
+      else if (r) toast(`Objectif mis à jour : ${goal(t.appliedTo).title}`);
+      break;
+    }
     case 'task-open': openSheet(() => taskForm(id)); break;
     case 'task-del': S.tasks = S.tasks.filter(t => t.id !== id); save(); closeSheet(); render(); toast('Tâche supprimée'); break;
     case 'clear-done': if (confirm('Effacer toutes les tâches terminées ?')) { S.tasks = S.tasks.filter(t => !t.done); save(); render(); } break;
@@ -555,11 +598,11 @@ document.addEventListener('submit', e => {
   }
   if (k === 'add-task') {
     const d = Object.fromEntries(new FormData(f)), title = (d.title || '').trim();
-    if (title) { S.tasks.push({ id: uid(), title, due: d.due || '', goal: d.goal || '', done: false, createdAt: todayStr() }); save(); render(); toast('Tâche ajoutée'); }
+    if (title) { S.tasks.push({ id: uid(), title, due: d.due || '', goal: d.goal || '', qty: d.qty || '', done: false, createdAt: todayStr() }); save(); render(); toast('Tâche ajoutée'); }
   }
   if (k === 'task') {
     const d = Object.fromEntries(new FormData(f)), t = task(f.dataset.id), title = (d.title || '').trim();
-    if (t && title) { Object.assign(t, { title, due: d.due || '', goal: d.goal || '' }); save(); closeSheet(); render(); }
+    if (t && title) { Object.assign(t, { title, due: d.due || '', goal: d.goal || '', qty: d.qty || '' }); save(); closeSheet(); render(); }
   }
   if (k === 'add-cat') {
     const name = new FormData(f).get('name').trim();
@@ -568,6 +611,7 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.matches('select[name=goal]')) { updateGoalHint(t.form); return; }
   if (t.matches('#gType')) { t.form.dataset.type = t.value; return; }
   if (t.id === 'importFile') return importData(t.files[0]);
   const k = t.dataset.change; if (!k) return;
