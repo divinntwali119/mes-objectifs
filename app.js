@@ -43,6 +43,7 @@ const P = {
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
   upload: '<path d="M12 16V5M7 9l5-5 5 5M5 20h14"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'
 };
 const ic = (n, s = 22) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
@@ -61,7 +62,7 @@ function defaults() {
       { id: 'c5', name: 'Personnel', color: COLORS[5] }
     ],
     questions: ["Qu'est-ce qui a avancé cette semaine ?", "Qu'est-ce qui a bloqué ?", "Qu'est-ce que j'ajuste la semaine prochaine ?"],
-    goals: [], reviews: {}
+    goals: [], tasks: [], reviews: {}
   };
 }
 function load() {
@@ -76,6 +77,7 @@ const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 const ui = { tab: 'today', filter: 'active', sort: 'manual', catf: 'all', reorder: false };
 const cat = id => S.categories.find(c => c.id === id);
 const goal = id => S.goals.find(g => g.id === id);
+const task = id => S.tasks.find(t => t.id === id);
 
 /* ---------- calculs de progression ---------- */
 function stats(g, now = todayStr()) {
@@ -210,13 +212,19 @@ function scene(kind) {
   return `<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".6" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs>
     <rect width="400" height="220" fill="url(#sky)"/>${stars}${sun}${land}</svg>`;
 }
+function heroKey(dayN) {
+  let k = S.hero || 'auto';
+  if (k === 'none') return null;
+  if (k === 'auto') { const ks = Object.keys(PHOTOS); k = ks[dayN % ks.length]; }
+  return k;
+}
+const heroArt = k => PHOTOS[k] ? `<img src="${PHOTOS[k][1]}" alt="">` : scene(k);
 function hero(y, dayN, total) {
   let k = S.hero || 'auto';
   if (k === 'none') return `<div class="year"><div class="row"><span>${y}</span><span>Jour ${dayN} sur ${total}</span></div><div class="bar"><i style="width:${dayN / total * 100}%"></i></div></div>`;
-  if (k === 'auto') { const ks = Object.keys(PHOTOS); k = ks[dayN % ks.length]; }
-  const art = PHOTOS[k] ? `<img src="${PHOTOS[k][1]}" alt="">` : scene(k);
+  const art = heroArt(heroKey(dayN));
   return `<section class="hero">${art}<div class="hero-txt"><p class="quote">${QUOTES[dayN % QUOTES.length]}</p>
-    <div class="row"><span>${y}</span><span>Jour ${dayN} sur ${total}</span></div><div class="bar"><i style="width:${dayN / total * 100}%"></i></div></div></section>`;
+    <div class="glass-panel slim"><div class="row"><span>${y}</span><span>Jour ${dayN} sur ${total}</span></div><div class="bar"><i style="width:${dayN / total * 100}%"></i></div></div></div></section>`;
 }
 
 function greeting() {
@@ -235,11 +243,51 @@ function viewToday() {
     <p class="sub">${dateLabel}${sub ? '. ' + sub : ''}</p>
   </header>
     ${hero(y, dayN, total)}
+    <div class="sec"><h2>Tâches du jour</h2><button class="btn small" data-action="tab" data-k="tasks">Toutes</button></div>
+    <div class="card tasks">${S.tasks.filter(t => !t.done && t.due && t.due <= todayStr()).sort(byDue).slice(0, 6).map(taskRow).join('')}
+      <form class="inline" data-form="add-task"><input type="hidden" name="due" value="${todayStr()}"><input type="text" name="title" placeholder="Ajouter une tâche pour aujourd'hui" aria-label="Nouvelle tâche" required><button class="btn primary">Ajouter</button></form></div>
     ${list.length ? `<div class="sec"><h2>À avancer</h2><button class="btn small" data-action="new">${ic('plus', 16)} Objectif</button></div>${list.map(g => card(g, 'today')).join('')}` :
       emptyState(S.goals.length ? "Tous tes objectifs actifs sont atteints. Bravo ! Tu peux en créer un nouveau." : "Tu n'as pas encore d'objectif. Commence par en créer un : le tien, avec ta mesure et ton rythme.")}`;
 }
 function emptyState(msg) {
   return `<div class="empty">${ic('target', 40)}<p>${msg}</p><button class="btn primary" data-action="new">${ic('plus', 18)} Créer un objectif</button></div>`;
+}
+/* ---------- tâches ---------- */
+function dueLabel(t) {
+  if (!t.due) return '';
+  const d = daysBetween(todayStr(), t.due);
+  return d === 0 ? "Aujourd'hui" : d === 1 ? 'Demain' : d === -1 ? 'Hier' : dateFR(t.due);
+}
+function taskRow(t) {
+  const g = t.goal && goal(t.goal), over = !t.done && t.due && t.due < todayStr();
+  const meta = [t.due ? `<span class="${over ? 'over' : ''}">${dueLabel(t)}</span>` : '', g ? esc(g.title) : ''].filter(Boolean).join(' · ');
+  return `<div class="task ${t.done ? 'on' : ''}">
+    <button class="tick" data-action="task-toggle" data-id="${t.id}" aria-label="${t.done ? 'Remettre à faire' : 'Marquer comme fait'}"><span class="box ${t.done ? 'on' : ''}">${t.done ? ic('check', 16) : ''}</span></button>
+    <button class="task-main" data-action="task-open" data-id="${t.id}"><span class="task-title">${esc(t.title)}</span>${meta ? `<span class="meta" style="margin:0">${meta}</span>` : ''}</button></div>`;
+}
+const byDue = (a, b) => (a.due || '').localeCompare(b.due || '');
+function viewTasks() {
+  const t0 = todayStr(), open = S.tasks.filter(t => !t.done), done = S.tasks.filter(t => t.done).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
+  const sec = (title, list) => list.length ? `<div class="sec"><h2>${title}</h2><span class="hint" style="margin:0">${list.length}</span></div><div class="card tasks">${list.map(taskRow).join('')}</div>` : '';
+  const goals = S.goals.filter(g => g.status !== 'archived');
+  return `<header class="top"><h1 class="hello">Tâches</h1><p class="sub">${open.length ? `${open.length} à faire` : 'Rien à faire pour le moment.'}</p></header>
+    <form class="card" data-form="add-task">
+      <div class="field"><label for="tTitle">Nouvelle tâche</label><input type="text" id="tTitle" name="title" placeholder="Ex. : Appeler le comptable" required></div>
+      <div class="two"><div class="field"><label for="tDue">Pour le</label><input type="date" id="tDue" name="due" value="${t0}"></div>
+        <div class="field"><label for="tGoal">Objectif lié</label><select id="tGoal" name="goal"><option value="">Aucun</option>${goals.map(g => `<option value="${g.id}">${esc(g.title)}</option>`).join('')}</select></div></div>
+      <button class="btn primary" style="width:100%">${ic('plus', 18)} Ajouter</button></form>
+    ${sec('En retard', open.filter(t => t.due && t.due < t0).sort(byDue))}${sec("Aujourd'hui", open.filter(t => t.due === t0))}${sec('À venir', open.filter(t => t.due && t.due > t0).sort(byDue))}${sec('Sans date', open.filter(t => !t.due))}
+    ${done.length ? `<div class="sec"><h2>Terminées</h2><button class="btn small" data-action="clear-done">Effacer</button></div><div class="card tasks">${done.slice(0, 15).map(taskRow).join('')}</div>` : ''}`;
+}
+function taskForm(id) {
+  const t = task(id); if (!t) return closeSheet();
+  sheet.innerHTML = `<div class="sheet-h"><h2>Modifier la tâche</h2><button class="ibtn" data-action="close" aria-label="Fermer">${ic('x')}</button></div>
+    <form data-form="task" data-id="${t.id}">
+    <div class="field"><label for="eTitle">Tâche</label><input type="text" id="eTitle" name="title" value="${esc(t.title)}" required></div>
+    <div class="two"><div class="field"><label for="eDue">Pour le</label><input type="date" id="eDue" name="due" value="${t.due || ''}"></div>
+      <div class="field"><label for="eGoal">Objectif lié</label><select id="eGoal" name="goal"><option value="">Aucun</option>${S.goals.filter(g => g.status !== 'archived').map(g => `<option value="${g.id}" ${t.goal === g.id ? 'selected' : ''}>${esc(g.title)}</option>`).join('')}</select></div></div>
+    <button class="btn primary" style="width:100%">Enregistrer</button></form>
+    <div class="grid-actions"><button class="btn danger" data-action="task-del" data-id="${t.id}">${ic('trash', 18)} Supprimer</button></div>`;
 }
 const FILTERS = [['active', 'Actifs'], ['done', 'Atteints'], ['paused', 'En pause'], ['archived', 'Archivés']];
 function filterGoals(f) {
@@ -266,10 +314,16 @@ function summary() {
   const act = all.filter(g => isActive(g) && !isComplete(g));
   const late = act.filter(g => { const s = stats(g); return s.started && s.gap < -s.total * 0.02; }).length;
   const avg = all.reduce((a, g) => a + stats(g).pct, 0) / all.length;
-  return `<section class="summary" aria-label="Résumé"><div class="stats">
+  return `<div class="glass-panel" aria-label="Résumé"><div class="stats">
     <div><b>${act.length}</b><span>en cours</span></div><div><b>${done}</b><span>atteints</span></div><div><b>${late}</b><span>en retard</span></div></div>
     <div class="pace" style="margin:0 0 8px"><span>Progression moyenne</span><span>${Math.round(avg * 100)} %</span></div>
-    <div class="bar"><i style="width:${avg * 100}%"></i></div></section>`;
+    <div class="bar"><i style="width:${avg * 100}%"></i></div></div>`;
+}
+function banner() {
+  const y = new Date().getFullYear(), dayN = daysBetween(`${y}-01-01`, todayStr()) + 1;
+  const k = heroKey(dayN + 1), sm = summary();
+  return `<section class="banner ${sm ? '' : 'short'}">${k ? heroArt(k) : ''}<div class="banner-in"><div class="banner-top"><h1 class="hello">Objectifs</h1>
+    <button class="glass" data-action="new">${ic('plus', 16)} Nouveau</button></div>${sm}</div></section>`;
 }
 function viewList() {
   const base = filterGoals(ui.filter);
@@ -295,7 +349,7 @@ function viewList() {
       return `<div class="sec"><h2>${c ? esc(c.name) : 'Sans catégorie'}</h2><span class="hint" style="margin:0">${gs.length} · ${Math.round(avg * 100)} %</span></div>${gs.map(g => card(g, 'list')).join('')}`;
     }).join('');
   }
-  return `<header class="top"><div class="sec" style="margin:0"><h1 class="hello">Objectifs</h1><button class="btn small" data-action="new">${ic('plus', 16)} Nouveau</button></div></header>${summary()}${seg}${chips}${tools}${body}`;
+  return `${banner()}${seg}${chips}${tools}${body}`;
 }
 function weekActions(wk) {
   const end = fmt(new Date(parse(wk).getTime() + 6 * DAY));
@@ -306,6 +360,7 @@ function weekActions(wk) {
     n += g.steps.filter(s => inWeek(s.doneAt)).length;
     if (inWeek(g.doneAt)) n++;
   });
+  n += S.tasks.filter(t => inWeek(t.doneAt)).length;
   return n;
 }
 function viewReview() {
@@ -343,11 +398,11 @@ function viewSettings() {
     <button class="btn danger" data-action="reset">${ic('trash', 18)} Tout effacer</button></div>`;
 }
 function renderNav() {
-  const tabs = [['today', 'Aujourd\'hui', 'sun'], ['goals', 'Objectifs', 'target'], ['review', 'Bilan', 'edit'], ['settings', 'Réglages', 'sliders']];
+  const tabs = [['today', 'Aujourd\'hui', 'sun'], ['goals', 'Objectifs', 'target'], ['tasks', 'Tâches', 'list'], ['review', 'Bilan', 'edit'], ['settings', 'Réglages', 'sliders']];
   $('#nav').innerHTML = tabs.map(([k, l, i]) => `<button class="${ui.tab === k ? 'on' : ''}" data-action="tab" data-k="${k}" ${ui.tab === k ? 'aria-current="page"' : ''}>${ic(i, 24)}<span>${l}</span></button>`).join('');
 }
 function render() {
-  const views = { today: viewToday, goals: viewList, review: viewReview, settings: viewSettings };
+  const views = { today: viewToday, goals: viewList, tasks: viewTasks, review: viewReview, settings: viewSettings };
   $('#app').innerHTML = views[ui.tab]();
   renderNav();
   applyTheme();
@@ -455,6 +510,10 @@ document.addEventListener('click', e => {
   switch (a) {
     case 'tab': ui.tab = b.dataset.k; render(); scrollTo(0, 0); break;
     case 'filter': ui.filter = b.dataset.k; render(); break;
+    case 'task-toggle': { const t = task(id); t.done = !t.done; t.doneAt = t.done ? todayStr() : undefined; save(); render(); break; }
+    case 'task-open': openSheet(() => taskForm(id)); break;
+    case 'task-del': S.tasks = S.tasks.filter(t => t.id !== id); save(); closeSheet(); render(); toast('Tâche supprimée'); break;
+    case 'clear-done': if (confirm('Effacer toutes les tâches terminées ?')) { S.tasks = S.tasks.filter(t => !t.done); save(); render(); } break;
     case 'catf': ui.catf = b.dataset.k; render(); break;
     case 'toggle-reorder': ui.reorder = !ui.reorder; render(); break;
     case 'new': openSheet(() => form()); break;
@@ -493,6 +552,14 @@ document.addEventListener('submit', e => {
   if (k === 'add-value') {
     const g = goal(f.dataset.id), v = parseFloat(String(new FormData(f).get('v')).replace(',', '.'));
     if (v > 0) { mutate(g, x => x.log.push({ d: todayStr(), v })); render(); }
+  }
+  if (k === 'add-task') {
+    const d = Object.fromEntries(new FormData(f)), title = (d.title || '').trim();
+    if (title) { S.tasks.push({ id: uid(), title, due: d.due || '', goal: d.goal || '', done: false, createdAt: todayStr() }); save(); render(); toast('Tâche ajoutée'); }
+  }
+  if (k === 'task') {
+    const d = Object.fromEntries(new FormData(f)), t = task(f.dataset.id), title = (d.title || '').trim();
+    if (t && title) { Object.assign(t, { title, due: d.due || '', goal: d.goal || '' }); save(); closeSheet(); render(); }
   }
   if (k === 'add-cat') {
     const name = new FormData(f).get('name').trim();
