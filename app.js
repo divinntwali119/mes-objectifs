@@ -177,7 +177,7 @@ const stepBtn = (g, st, i) => `<button class="step ${st.done ? 'on' : ''}" data-
 
 /* ---------- carte d'accueil (image qui varie) ---------- */
 // Pour ajouter une photo : mets le fichier dans le dossier, ajoute une ligne ici et dans sw.js (FILES).
-const PHOTOS = { sommet: ['Sommet', 'sommet.jpg'], desert: ['Désert au lever du soleil', 'photo-dunes.jpg'], mer: ['Falaise au coucher du soleil', 'photo-ocean.jpg'] };
+const PHOTOS = { sommet: ['Sommet', 'sommet.jpg'], desert: ['Désert au lever du soleil', 'photo-dunes.jpg'], mer: ['Falaise au coucher du soleil', 'photo-ocean.jpg'], aube: ['Sommet à l\'aube', 'photo-aube.jpg'], crepuscule: ['Crête au crépuscule', 'photo-crepuscule.jpg'], nuit: ['Nuit étoilée', 'photo-nuit.jpg'] };
 const HEROES = [['auto', 'Automatique (une photo différente chaque jour)'], ...Object.entries(PHOTOS).map(([k, v]) => [k, 'Photo : ' + v[0]]), ['montagne', 'Dessin : montagne'], ['dunes', 'Dessin : dunes'], ['ocean', 'Dessin : océan'], ['none', 'Aucune image']];
 const QUOTES = ["Un petit pas aujourd'hui vaut mieux qu'un grand plan oublié.", 'Chaque jour tenu te rapproche du sommet.', "Tu n'as pas besoin d'aller vite, seulement de continuer.", 'Ce que tu répètes devient ce que tu es.', "Avance sur une seule chose aujourd'hui.", 'On atteint le sommet un pas après l\'autre.', 'Ta régularité parlera plus fort que ta motivation.'];
 const SKIES = { // [haut, milieu, bas, étoiles, soleil/lune]
