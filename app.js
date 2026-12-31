@@ -34,6 +34,8 @@ const P = {
   sliders: '<path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  left: '<path d="M15 6l-6 6 6 6"/>',
+  right: '<path d="M9 6l6 6-6 6"/>',
   up: '<path d="M6 15l6-6 6 6"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -62,7 +64,7 @@ function defaults() {
       { id: 'c5', name: 'Personnel', color: COLORS[5] }
     ],
     questions: ["Qu'est-ce qui a avancé cette semaine ?", "Qu'est-ce qui a bloqué ?", "Qu'est-ce que j'ajuste la semaine prochaine ?"],
-    goals: [], tasks: [], reviews: {}
+    goals: [], tasks: [], quotes: [], reviews: {}
   };
 }
 function load() {
@@ -74,7 +76,7 @@ function load() {
 }
 let S = load();
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
-const ui = { tab: 'today', filter: 'active', sort: 'manual', catf: 'all', reorder: false };
+const ui = { tab: 'today', filter: 'active', sort: 'manual', catf: 'all', reorder: false, bsub: 'week', week: 0, qshift: 0 };
 const cat = id => S.categories.find(c => c.id === id);
 const goal = id => S.goals.find(g => g.id === id);
 const task = id => S.tasks.find(t => t.id === id);
@@ -189,7 +191,6 @@ const stepBtn = (g, st, i) => `<button class="step ${st.done ? 'on' : ''}" data-
 // Pour ajouter une photo : mets le fichier dans le dossier, ajoute une ligne ici et dans sw.js (FILES).
 const PHOTOS = { sommet: ['Sommet', 'sommet.jpg'], desert: ['Désert au lever du soleil', 'photo-dunes.jpg'], mer: ['Falaise au coucher du soleil', 'photo-ocean.jpg'], aube: ['Sommet à l\'aube', 'photo-aube.jpg'], crepuscule: ['Crête au crépuscule', 'photo-crepuscule.jpg'], nuit: ['Nuit étoilée', 'photo-nuit.jpg'] };
 const HEROES = [['auto', 'Automatique (une photo différente chaque jour)'], ...Object.entries(PHOTOS).map(([k, v]) => [k, 'Photo : ' + v[0]]), ['montagne', 'Dessin : montagne'], ['dunes', 'Dessin : dunes'], ['ocean', 'Dessin : océan'], ['none', 'Aucune image']];
-const QUOTES = ["Un petit pas aujourd'hui vaut mieux qu'un grand plan oublié.", 'Chaque jour tenu te rapproche du sommet.', "Tu n'as pas besoin d'aller vite, seulement de continuer.", 'Ce que tu répètes devient ce que tu es.', "Avance sur une seule chose aujourd'hui.", 'On atteint le sommet un pas après l\'autre.', 'Ta régularité parlera plus fort que ta motivation.'];
 const SKIES = { // [haut, milieu, bas, étoiles, soleil/lune]
   aube: ['#2b3a67', '#d98a6b', '#f6c48f'], jour: ['#3f87c9', '#8ec5ec', '#e6f3fb'],
   soir: ['#27407a', '#d9776b', '#f5b368'], nuit: ['#050a1a', '#13224a', '#2a3b6b']
@@ -223,7 +224,7 @@ function hero(y, dayN, total) {
   let k = S.hero || 'auto';
   if (k === 'none') return `<div class="year"><div class="row"><span>${y}</span><span>Jour ${dayN} sur ${total}</span></div><div class="bar"><i style="width:${dayN / total * 100}%"></i></div></div>`;
   const art = heroArt(heroKey(dayN));
-  return `<section class="hero">${art}<div class="hero-txt"><p class="quote">${QUOTES[dayN % QUOTES.length]}</p>
+  return `<section class="hero">${art}<div class="hero-txt"><p class="quote">${heroQuote(dayN)}</p>
     <div class="glass-panel slim"><div class="row"><span>${y}</span><span>Jour ${dayN} sur ${total}</span></div><div class="bar"><i style="width:${dayN / total * 100}%"></i></div></div></div></section>`;
 }
 
@@ -385,28 +386,6 @@ function viewList() {
     }).join('');
   }
   return `${banner()}${seg}${chips}${tools}${body}`;
-}
-function weekActions(wk) {
-  const end = fmt(new Date(parse(wk).getTime() + 6 * DAY));
-  const inWeek = d => d && d >= wk && d <= end;
-  let n = 0;
-  S.goals.forEach(g => {
-    n += g.log.filter(l => inWeek(l.d)).length;
-    n += g.steps.filter(s => inWeek(s.doneAt)).length;
-    if (inWeek(g.doneAt)) n++;
-  });
-  n += S.tasks.filter(t => inWeek(t.doneAt)).length;
-  return n;
-}
-function viewReview() {
-  const wk = mondayOf(todayStr()), r = S.reviews[wk] || {};
-  const n = weekActions(wk);
-  const past = Object.keys(S.reviews).filter(k => k !== wk && Object.values(S.reviews[k]).some(v => v && v.trim())).sort().reverse();
-  return `<header class="top"><h1 class="hello">Bilan de la semaine</h1>
-    <p class="sub">Semaine du ${dateFR(wk)}. ${n ? `${n} action${n > 1 ? 's' : ''} enregistrée${n > 1 ? 's' : ''} cette semaine.` : "Aucune action enregistrée pour l'instant."}</p></header>
-    ${S.questions.map((q, i) => `<div class="field"><label for="q${i}">${esc(q)}</label><textarea id="q${i}" data-review="${i}">${esc(r[q] || '')}</textarea></div>`).join('')}
-    ${S.questions.length ? '' : '<p class="empty">Aucune question. Ajoutes-en dans les réglages.</p>'}
-    ${past.length ? `<div class="sec"><h2>Bilans précédents</h2></div>${past.map(k => `<details class="past"><summary>Semaine du ${dateFR(k)}</summary>${Object.entries(S.reviews[k]).filter(([, v]) => v && v.trim()).map(([q, v]) => `<p><b>${esc(q)}</b>${esc(v)}</p>`).join('')}</details>`).join('')}` : ''}`;
 }
 function viewSettings() {
   const notifOk = 'Notification' in window;
