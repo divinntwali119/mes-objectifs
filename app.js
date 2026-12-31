@@ -51,7 +51,7 @@ const ic = (n, s = 22) => `<svg class="ic" width="${s}" height="${s}" viewBox="0
 const COLORS = ['#e4572e', '#f2a541', '#76b041', '#2e86ab', '#8e6bbf', '#d6477e', '#4aa39a', '#9a9a9a'];
 function defaults() {
   return {
-    v: 1, name: '', theme: 'auto',
+    v: 1, name: 'Divin', theme: 'auto',
     reminder: { on: false, time: '20:00', last: '' },
     categories: [
       { id: 'c1', name: 'Santé', color: COLORS[2] },
@@ -67,7 +67,7 @@ function defaults() {
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.v) return { ...defaults(), ...s, reminder: { ...defaults().reminder, ...(s.reminder || {}) } };
+    if (s && s.v) { if (!s.name && !s.nameSet) s.name = 'Divin'; return { ...defaults(), ...s, reminder: { ...defaults().reminder, ...(s.reminder || {}) } }; }
   } catch (e) { /* données illisibles : on repart de zéro */ }
   return defaults();
 }
@@ -212,9 +212,7 @@ function hero(y, dayN, total) {
 }
 
 function greeting() {
-  const h = new Date().getHours();
-  const hi = h < 5 ? 'Bonsoir' : h < 18 ? 'Bonjour' : 'Bonsoir';
-  return S.name ? `${hi}, ${esc(S.name)}` : hi;
+  return S.name ? `Bonjour ${esc(S.name)}` : 'Bonjour';
 }
 function viewToday() {
   const now = new Date(), y = now.getFullYear();
@@ -223,7 +221,7 @@ function viewToday() {
   const list = S.goals.filter(g => isActive(g) && !isComplete(g));
   const p = pendingCount();
   const sub = list.length ? (p ? `${p} ${p > 1 ? 'objectifs demandent' : 'objectif demande'} ton attention aujourd'hui.` : "Tout est dans le rythme aujourd'hui.") : '';
-  const dateLabel = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const dateLabel = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   return `<header class="top">
     <h1 class="hello">${greeting()}</h1>
     <p class="sub">${dateLabel}${sub ? '. ' + sub : ''}</p>
@@ -467,7 +465,7 @@ document.addEventListener('change', e => {
   if (t.id === 'importFile') return importData(t.files[0]);
   const k = t.dataset.change; if (!k) return;
   const c = t.dataset.id && cat(t.dataset.id);
-  if (k === 'name') S.name = t.value.trim();
+  if (k === 'name') { S.name = t.value.trim(); S.nameSet = true; }
   if (k === 'theme') S.theme = t.value;
   if (k === 'hero') S.hero = t.value;
   if (k === 'cat-name' && c) c.name = t.value.trim() || c.name;
