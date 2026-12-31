@@ -1,7 +1,7 @@
 /* Service worker : garde l'application en mémoire pour qu'elle marche sans connexion.
    Les fichiers se mettent à jour seuls quand il y a du réseau (la nouvelle version s'affiche à l'ouverture suivante). */
 const VERSION = 'objectifs-v1';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'sommet.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

@@ -175,6 +175,40 @@ function quick(g, s) {
 const stepBtn = (g, st, i) => `<button class="step ${st.done ? 'on' : ''}" data-action="step-toggle" data-id="${g.id}" data-i="${i}">
   <span class="box">${st.done ? ic('check', 16) : ''}</span><span>${esc(st.text)}</span></button>`;
 
+/* ---------- carte d'accueil (image qui varie) ---------- */
+const HEROES = [['auto', 'Automatique (change chaque jour)'], ['sommet', 'Sommet (photo)'], ['montagne', 'Montagne'], ['dunes', 'Dunes'], ['ocean', 'Océan'], ['none', 'Aucune image']];
+const QUOTES = ["Un petit pas aujourd'hui vaut mieux qu'un grand plan oublié.", 'Chaque jour tenu te rapproche du sommet.', "Tu n'as pas besoin d'aller vite, seulement de continuer.", 'Ce que tu répètes devient ce que tu es.', "Avance sur une seule chose aujourd'hui.", 'On atteint le sommet un pas après l\'autre.', 'Ta régularité parlera plus fort que ta motivation.'];
+const SKIES = { // [haut, milieu, bas, étoiles, soleil/lune]
+  aube: ['#2b3a67', '#d98a6b', '#f6c48f'], jour: ['#3f87c9', '#8ec5ec', '#e6f3fb'],
+  soir: ['#27407a', '#d9776b', '#f5b368'], nuit: ['#050a1a', '#13224a', '#2a3b6b']
+};
+function momentOfDay() { const h = new Date().getHours(); return h < 5 ? 'nuit' : h < 8 ? 'aube' : h < 17 ? 'jour' : h < 20 ? 'soir' : 'nuit'; }
+function person(x, y) { // silhouette qui plante un drapeau
+  return `<g transform="translate(${x} ${y})" fill="#0b0f14" stroke="#0b0f14" stroke-linecap="round"><circle cx="0" cy="-27" r="3.2" stroke="none"/>
+    <path d="M-3.6 -23h7.2l1.2 11h-2.4v11h-2.4v-7h-.8v7h-2.4v-11h-2.4z" stroke="none"/>
+    <path d="M3 -21l4 -9M7 -30v-18" stroke-width="1.1" fill="none"/><path d="M7 -48l14 3.5-14 4.5z" stroke="none"/></g>`;
+}
+function scene(kind) {
+  const m = momentOfDay(), [a, b, c] = SKIES[m], night = m === 'nuit';
+  const stars = night ? [[40, 30], [90, 60], [140, 22], [210, 45], [270, 25], [350, 70], [380, 35], [310, 90], [60, 100]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1" fill="#fff" opacity=".8"/>`).join('') : '';
+  const sun = night ? '<circle cx="330" cy="48" r="9" fill="#e8ecf5"/>' : `<circle cx="${m === 'jour' ? 320 : 300}" cy="${m === 'jour' ? 50 : 100}" r="${m === 'jour' ? 12 : 16}" fill="#fff4d6" opacity=".9"/>`;
+  const dark = night ? '#05070d' : '#0b0f14', mid = night ? '#0c1426' : '#1c2733';
+  let land = '';
+  if (kind === 'montagne') land = `<path d="M0 220V150l60-40 50 30 70-55 60 40 60-45 100 70v70z" fill="${mid}" opacity=".7"/><path d="M0 220V175l70-45 45 25 75-62 45 30 65-40 100 77v60z" fill="${dark}"/>${person(190, 93)}`;
+  else if (kind === 'dunes') land = `<path d="M0 170Q100 130 200 165T400 150V220H0z" fill="${mid}"/>${person(140, 151)}<path d="M0 200Q120 150 240 190T400 175V220H0z" fill="${dark}"/>`;
+  else land = `<rect y="140" width="400" height="80" fill="${mid}"/><path d="M0 150h400M40 165h320M90 182h220M140 200h120" stroke="${c}" stroke-opacity=".35" stroke-width="1.2" fill="none"/><path d="M250 220l12-72 38-16 30 6 30 22 40 6v54z" fill="${dark}"/>${person(300, 133)}`;
+  return `<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".6" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs>
+    <rect width="400" height="220" fill="url(#sky)"/>${stars}${sun}${land}</svg>`;
+}
+function hero(y, dayN, total) {
+  let k = S.hero || 'auto';
+  if (k === 'none') return `<div class="year"><div class="row"><span>${y}</span><span>Jour ${dayN} sur ${total}</span></div><div class="bar"><i style="width:${dayN / total * 100}%"></i></div></div>`;
+  if (k === 'auto') k = ['sommet', 'montagne', 'dunes', 'ocean'][dayN % 4];
+  const art = k === 'sommet' ? '<img src="sommet.jpg" alt="" width="735" height="511">' : scene(k);
+  return `<section class="hero">${art}<div class="hero-txt"><p class="quote">${QUOTES[dayN % QUOTES.length]}</p>
+    <div class="row"><span>${y}</span><span>Jour ${dayN} sur ${total}</span></div><div class="bar"><i style="width:${dayN / total * 100}%"></i></div></div></section>`;
+}
+
 function greeting() {
   const h = new Date().getHours();
   const hi = h < 5 ? 'Bonsoir' : h < 18 ? 'Bonjour' : 'Bonsoir';
@@ -191,8 +225,8 @@ function viewToday() {
   return `<header class="top">
     <h1 class="hello">${greeting()}</h1>
     <p class="sub">${dateLabel}${sub ? '. ' + sub : ''}</p>
-    <div class="year"><div class="row"><span>${y}</span><span>Jour ${dayN} sur ${total}</span></div>
-    <div class="bar"><i style="width:${dayN / total * 100}%"></i></div></div></header>
+  </header>
+    ${hero(y, dayN, total)}
     ${list.length ? `<div class="sec"><h2>À avancer</h2><button class="btn small" data-action="new">${ic('plus', 16)} Objectif</button></div>${list.map(g => card(g, 'today')).join('')}` :
       emptyState(S.goals.length ? "Tous tes objectifs actifs sont atteints. Bravo ! Tu peux en créer un nouveau." : "Tu n'as pas encore d'objectif. Commence par en créer un : le tien, avec ta mesure et ton rythme.")}`;
 }
@@ -252,6 +286,8 @@ function viewSettings() {
     <div class="field"><label for="sName">Ton prénom</label><input type="text" id="sName" data-change="name" value="${esc(S.name)}" autocomplete="given-name"></div>
     <div class="field"><label for="sTheme">Apparence</label><select id="sTheme" data-change="theme">
       ${[['auto', 'Automatique'], ['dark', 'Sombre'], ['light', 'Clair']].map(([v, l]) => `<option value="${v}" ${S.theme === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="field"><label for="sHero">Image de l'accueil</label><select id="sHero" data-change="hero">
+      ${HEROES.map(([v, l]) => `<option value="${v}" ${(S.hero || 'auto') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="sec"><h2>Catégories</h2></div>
     ${S.categories.map(c => `<div class="row-set"><input type="color" value="${c.color}" data-change="cat-color" data-id="${c.id}" aria-label="Couleur de ${esc(c.name)}">
       <input type="text" value="${esc(c.name)}" data-change="cat-name" data-id="${c.id}" aria-label="Nom de la catégorie">
@@ -431,6 +467,7 @@ document.addEventListener('change', e => {
   const c = t.dataset.id && cat(t.dataset.id);
   if (k === 'name') S.name = t.value.trim();
   if (k === 'theme') S.theme = t.value;
+  if (k === 'hero') S.hero = t.value;
   if (k === 'cat-name' && c) c.name = t.value.trim() || c.name;
   if (k === 'cat-color' && c) c.color = t.value;
   if (k === 'questions') S.questions = t.value.split('\n').map(s => s.trim()).filter(Boolean);
