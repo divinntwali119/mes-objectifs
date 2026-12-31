@@ -170,3 +170,12 @@ button.glass:active{background:rgba(255,255,255,.26)}
 #bookDlg[open]{display:flex;flex-direction:column}
 .book-bar{display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;background:var(--s1)}
 #bookFrame{flex:1;width:100%;border:0;background:#fff}
+
+/* livre : réglages */
+.bk-h{font-size:15px;font-weight:650;margin:0 0 10px}
+.opt{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
+.opt input{width:20px;height:20px;accent-color:var(--ac);flex:none}
+.opt span{display:flex;justify-content:space-between;gap:12px;flex:1;min-width:0;overflow-wrap:anywhere}
+.opt small{color:var(--mu);font-size:14px;flex:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.chips button{background:var(--s2);border:0;border-radius:99px;padding:6px 12px;font-size:14px;cursor:pointer;color:var(--tx)}

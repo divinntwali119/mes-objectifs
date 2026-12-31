@@ -155,16 +155,42 @@ function bHabits() {
       return `<div class="card"><div class="card-title">${esc(g.title)}</div><div class="bar"><i style="width:${p * 100}%"></i></div>
         <div class="pace"><span>${got} ${plural(got, 'fois', 'fois')} sur 28 jours (rythme visé : ${num(exp)})</span><span>${Math.round(p * 100)} %</span></div></div>`; }).join('')}` : ''}`;
 }
+const bookReviews = () => Object.keys(S.reviews).sort().filter(k => Object.entries(S.reviews[k]).some(([q, v]) => q[0] !== '_' ? v && v.trim() : v));
+const bookGoals = () => S.goals.filter(g => !(S.bookExclude || []).includes(g.id));
+const bookOn = k => !(S.bookOff || []).includes(k);
+const PROMPTS = { bPreface: ['Cette année, je veux…', 'Ce qui compte vraiment pour moi…', 'Si je relis ce livre dans un an…'], bEpilogue: ['Ce que je retiens de cette année…', 'Je suis fier de…', 'Pour la suite, je me promets…'] };
 function bBook() {
   const y = new Date().getFullYear(), dayN = daysBetween(`${y}-01-01`, todayStr()) + 1, q = quoteAt(dayN + ui.qshift);
-  const mine = S.quotes || [];
-  return `<div class="card"><h3 style="font-size:17px;margin-bottom:6px">Mon livre de l'année</h3>
-    <p class="hint" style="margin:0 0 14px">Rassemble tes objectifs, ta progression, tes bilans de chaque semaine, les conclusions sur tes habitudes et des citations. Tu peux le lire ici, l'imprimer ou l'enregistrer en PDF.</p>
-    <div class="field"><label for="bTitle">Titre du livre</label><input type="text" id="bTitle" data-bchange="title" value="${esc(S.bookTitle || '')}" placeholder="Mon année ${y}"></div>
-    <div class="field"><label for="bPreface">Ma préface (facultatif)</label><textarea id="bPreface" data-bchange="preface" placeholder="Pourquoi j'écris ce livre, ce que j'espère de cette année…">${esc(S.bookPreface || '')}</textarea></div>
-    <div class="field"><label for="bEpilogue">Mon mot de fin (facultatif)</label><textarea id="bEpilogue" data-bchange="epilogue" placeholder="Ce que je retiens, ce que je me promets pour la suite…">${esc(S.bookEpilogue || '')}</textarea></div>
-    <label style="display:flex;gap:10px;align-items:center;margin-bottom:16px"><input type="checkbox" data-bchange="quotes" ${S.bookQuotes === false ? '' : 'checked'}> Ajouter des citations au fil du livre</label>
-    <button class="btn primary" style="width:100%" data-action="b-book">Ouvrir mon livre</button></div>
+  const mine = S.quotes || [], goals = bookGoals(), wks = bookReviews().length, done = S.tasks.filter(t => t.done).length;
+  const pages = (bookHTML().match(/class="chap/g) || []).length + 2;
+  const tips = [];
+  const noWhy = goals.filter(g => !g.why).length;
+  if (!S.goals.length) tips.push("Crée ton premier objectif : c'est lui qui donne son premier chapitre au livre.");
+  if (noWhy) tips.push(`${noWhy} ${plural(noWhy, "objectif n'a pas", "objectifs n'ont pas")} de « pourquoi ». Ajoute-le avec « Modifier » dans la fiche de l'objectif.`);
+  if (!wks) tips.push('Remplis ton bilan de la semaine : tes réponses forment le journal du livre.');
+  if (!(S.bookPreface || '').trim()) tips.push('Écris une préface : trois phrases suffisent.');
+  if (!mine.length) tips.push('Ajoute une citation qui te parle : elle sera la première du livre.');
+  const chk = (key, label, on, extra) => `<label class="opt"><input type="checkbox" data-bchange="${key}" ${extra || ''} ${on ? 'checked' : ''}><span>${label}</span></label>`;
+  const prompts = id => `<div class="chips">${PROMPTS[id].map(t => `<button type="button" data-action="b-prompt" data-for="${id}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
+  return `<div class="card"><h3 class="bk-h">1. Ce que contient mon livre</h3>
+      <p class="hint" style="margin:0 0 8px">Décoche ce que tu ne veux pas y voir.</p>
+      ${S.goals.length ? S.goals.map(g => { const s = stats(g); return `<label class="opt"><input type="checkbox" data-bchange="goal" data-id="${g.id}" ${(S.bookExclude || []).includes(g.id) ? '' : 'checked'}><span>${esc(g.title)}<small>${s.complete ? 'Atteint' : Math.round(s.pct * 100) + ' %'}</small></span></label>`; }).join('') : '<p class="hint">Aucun objectif pour le moment.</p>'}
+      <div style="height:8px"></div>
+      <label class="opt"><input type="checkbox" data-bchange="sec" data-k="habits" ${bookOn('habits') ? 'checked' : ''}><span>Mes habitudes (conclusions)</span></label>
+      <label class="opt"><input type="checkbox" data-bchange="sec" data-k="journal" ${bookOn('journal') ? 'checked' : ''}><span>Le journal de mes semaines<small>${wks} ${plural(wks, 'semaine', 'semaines')}</small></span></label>
+      <label class="opt"><input type="checkbox" data-bchange="sec" data-k="tasks" ${bookOn('tasks') ? 'checked' : ''}><span>Mes tâches accomplies<small>${done}</small></span></label>
+      <label class="opt"><input type="checkbox" data-bchange="quotes" ${S.bookQuotes === false ? '' : 'checked'}><span>Des citations au fil du livre</span></label></div>
+    <div class="card"><h3 class="bk-h">2. Mes mots</h3>
+      <div class="field"><label for="bTitle">Titre du livre</label><input type="text" id="bTitle" data-bchange="title" value="${esc(S.bookTitle || '')}" placeholder="Mon année ${y}"></div>
+      <div class="field"><label for="bPreface">Ma préface (facultatif)</label>${prompts('bPreface')}<textarea id="bPreface" data-bchange="preface" placeholder="Pourquoi j'écris ce livre, ce que j'espère de cette année…">${esc(S.bookPreface || '')}</textarea></div>
+      <div class="field" style="margin:0"><label for="bEpilogue">Mon mot de fin (facultatif)</label>${prompts('bEpilogue')}<textarea id="bEpilogue" data-bchange="epilogue" placeholder="Ce que je retiens, ce que je me promets pour la suite…">${esc(S.bookEpilogue || '')}</textarea></div></div>
+    <div class="card"><h3 class="bk-h">3. Mise en forme</h3>
+      <div class="field" style="margin:0"><label for="bFont">Style des pages</label><select id="bFont" data-bchange="font">
+        <option value="serif" ${S.bookFont === 'sans' ? '' : 'selected'}>Classique (écriture de livre)</option><option value="sans" ${S.bookFont === 'sans' ? 'selected' : ''}>Moderne (écriture sobre)</option></select></div></div>
+    ${tips.length ? `<div class="card"><h3 class="bk-h">Pour un livre plus riche</h3>${tips.map(x => `<p class="ins">${esc(x)}</p>`).join('')}</div>` : '<p class="hint" style="margin:0 0 12px">Ton livre est bien rempli.</p>'}
+    <div class="card"><p style="margin:0 0 4px"><b>${goals.length}</b> ${plural(goals.length, 'chapitre', 'chapitres')} d'objectifs · <b>${wks}</b> ${plural(wks, 'semaine', 'semaines')} de journal · environ <b>${pages}</b> pages</p>
+      <p class="hint" style="margin:0 0 14px">Le livre se met à jour à chaque ouverture.</p>
+      <button class="btn primary" style="width:100%" data-action="b-book">Ouvrir mon livre</button></div>
     <div class="sec"><h2>Citation du jour</h2><button class="btn small" data-action="b-quote-next">Une autre</button></div>
     <div class="card"><p class="qd">« ${esc(q.text)} »</p>${q.by ? `<p class="hint" style="margin:8px 0 0">${esc(q.by)}</p>` : ''}</div>
     <div class="sec"><h2>Mes citations</h2><span class="hint" style="margin:0">${mine.length}</span></div>
@@ -172,7 +198,7 @@ function bBook() {
       <div class="field"><label for="qBy">Auteur (facultatif)</label><input type="text" id="qBy" name="by"></div><button class="btn" style="width:100%">Ajouter</button></form>
     ${mine.map(x => `<div class="card"><p>« ${esc(x.text)} »</p>${x.by ? `<p class="hint" style="margin:6px 0 0">${esc(x.by)}</p>` : ''}
       <div class="actions"><button class="btn small danger" data-action="b-quote-del" data-id="${x.id}">Supprimer</button></div></div>`).join('')}
-    ${mine.length ? '<p class="hint">Tes citations passent en premier, sur l\'accueil et dans le livre.</p>' : '<p class="hint">Tes citations passeront en premier sur l\'accueil et dans le livre. Il y en a déjà ' + BUILTIN_QUOTES.length + ' prêtes.</p>'}`;
+    <p class="hint">${mine.length ? "Tes citations passent en premier, sur l'accueil et dans le livre." : `Tes citations passeront en premier sur l'accueil et dans le livre. Il y en a déjà ${BUILTIN_QUOTES.length} de prêtes.`}</p>`;
 }
 
 /* ---------- le livre ---------- */
@@ -181,28 +207,45 @@ function bookHTML() {
   let qi = (S.quotes || []).length ? 0 : 3;
   const quote = () => { if (!withQ) return ''; const x = quoteAt(qi++); return `<blockquote><p>« ${e(x.text)} »</p>${x.by ? `<cite>${e(x.by)}</cite>` : ''}</blockquote>`; };
   const month = ds => parse(ds + '-01').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  const para = t => e(t.trim()).replace(/\n/g, '<br>');
+  const goals = bookGoals(), toc = [];
+  const sec = (id, label, html, cls) => { toc.push([id, label]); return html; };
   const chapter = (g, i) => {
-    const s = stats(g), c = cat(g.cat);
+    const s = stats(g), c = cat(g.cat), id = 'c' + i;
     let body = '';
     const by = {}; const addTo = (d, v) => { const k = d.slice(0, 7); by[k] = (by[k] || 0) + v; };
     if (g.type === 'number') { g.log.forEach(l => addTo(l.d, l.v)); body = `<p class="big">${num(s.done)} <small>sur ${num(s.total)} ${e(g.unit)}</small></p>`; }
-    else if (g.type === 'habit') { g.log.forEach(l => addTo(l.d, 1)); body = `<p class="big">${s.done} <small>${plural(s.done, 'fois', 'fois')} sur ${s.total} visées</small></p>`; }
+    else if (g.type === 'habit') { g.log.forEach(l => addTo(l.d, 1)); body = `<p class="big">${s.done} <small>fois sur ${s.total} visées</small></p>`; }
     else if (g.type === 'steps') body = `<ul class="steps">${g.steps.map(x => `<li class="${x.done ? 'ok' : ''}">${x.done ? '✓' : '○'} ${e(x.text)}${x.doneAt ? ` <small>(${dateFR(x.doneAt)})</small>` : ''}</li>`).join('')}</ul>`;
     else body = `<p class="big">${g.done ? 'Accompli' + (g.doneAt ? ` <small>le ${dateFR(g.doneAt)}</small>` : '') : 'Pas encore accompli'}</p>`;
     const months = Object.keys(by).sort();
-    return `<section class="chap"><p class="kicker">Chapitre ${i + 1}${c ? ' · ' + e(c.name) : ''}</p><h2>${e(g.title)}</h2>
+    toc.push([id, g.title]);
+    return `<section class="chap" id="${id}"><p class="kicker">Chapitre ${i + 1}${c ? ' · ' + e(c.name) : ''}</p><h2>${e(g.title)}</h2>
       <p class="status">${s.complete ? 'Objectif atteint' : Math.round(s.pct * 100) + ' % accompli'}${g.status === 'paused' ? ' (en pause)' : g.status === 'archived' ? ' (archivé)' : ''} · du ${dateFR(g.start)} au ${dateFR(g.end)}</p>
       <div class="bar"><i style="width:${s.pct * 100}%"></i></div>
-      ${g.why ? `<h3>Pourquoi cet objectif</h3><p>${e(g.why)}</p>` : ''}${body}
-      ${months.length ? `<h3>Mois par mois</h3><table>${months.map(m => `<tr><td>${month(m)}</td><td>${num(by[m])}${g.type === 'number' ? ' ' + e(g.unit) : ' ' + plural(by[m], 'fois', 'fois')}</td></tr>`).join('')}</table>` : ''}
+      ${g.why ? `<h3>Pourquoi cet objectif</h3><p>${para(g.why)}</p>` : ''}${body}
+      ${months.length ? `<h3>Mois par mois</h3><table>${months.map(m => `<tr><td>${month(m)}</td><td>${num(by[m])}${g.type === 'number' ? ' ' + e(g.unit) : ' fois'}</td></tr>`).join('')}</table>` : ''}
       ${g.reward ? `<p class="reward">Ma récompense : ${e(g.reward)}</p>` : ''}${quote()}</section>`;
   };
+  const pre = (S.bookPreface || '').trim(), epi = (S.bookEpilogue || '').trim();
+  const prefaceHTML = pre ? (toc.push(['pre', 'Préface']), `<section class="chap" id="pre"><p class="kicker">Avant de commencer</p><h2>Préface</h2><p>${para(pre)}</p></section>`) : '';
+  const nDone = goals.filter(isComplete).length;
+  const intro = `<div class="part"><h2>Mes objectifs</h2><p>${goals.length ? `${goals.length} ${plural(goals.length, 'objectif', 'objectifs')} : ${nDone} atteint${nDone > 1 ? 's' : ''}.` : "Aucun objectif n'a encore été enregistré."}</p></div>`;
+  const chapters = goals.map(chapter).join('');
   const ins = insights();
-  const reviews = Object.keys(S.reviews).sort().filter(k => Object.entries(S.reviews[k]).some(([q, v]) => q[0] !== '_' ? v && v.trim() : v));
+  const habitsHTML = bookOn('habits') ? (toc.push(['hab', 'Mes habitudes']), `<section class="chap" id="hab"><p class="kicker">Ce que j'ai appris</p><h2>Mes habitudes</h2>
+    ${ins.length ? `<ul class="l">${ins.map(x => `<li>${e(x)}</li>`).join('')}</ul>` : '<p>Pas encore assez de données pour tirer des conclusions.</p>'}${quote()}</section>`) : '';
+  const reviews = bookReviews();
+  const journalHTML = bookOn('journal') && reviews.length ? (toc.push(['jou', 'Mes semaines']), `<section class="chap" id="jou"><p class="kicker">Journal</p><h2>Mes semaines</h2>${reviews.map(k => { const r = S.reviews[k]; return `<div class="week"><h4>Semaine du ${dateFR(k)}${r._rating ? ' · ' + r._rating + '/5' : ''}</h4>${Object.entries(r).filter(([q, v]) => q[0] !== '_' && v && v.trim()).map(([q, v]) => `<p><b>${e(q)}</b>${para(v)}</p>`).join('')}</div>`; }).join('')}${quote()}</section>`) : '';
   const doneTasks = S.tasks.filter(t => t.done).sort((a, b) => (a.doneAt || '').localeCompare(b.doneAt || ''));
+  const tasksHTML = bookOn('tasks') && doneTasks.length ? (toc.push(['tas', 'Tâches accomplies']), `<section class="chap" id="tas"><p class="kicker">Au quotidien</p><h2>Tâches accomplies</h2><p>${doneTasks.length} ${plural(doneTasks.length, 'tâche terminée', 'tâches terminées')}.</p><ul class="l">${doneTasks.slice(-40).map(t => `<li>${e(t.title)}${t.doneAt ? ` <small>(${dateFR(t.doneAt)})</small>` : ''}</li>`).join('')}</ul></section>`) : '';
+  const epilogueHTML = epi ? (toc.push(['epi', 'Mot de fin']), `<section class="chap" id="epi"><p class="kicker">Pour conclure</p><h2>Mot de fin</h2><p>${para(epi)}</p></section>`) : '';
+  const tocHTML = `<section class="chap" id="som"><h2>Sommaire</h2><ol class="toc">${toc.map(([id, l]) => `<li><a href="#${id}">${e(l)}</a></li>`).join('')}</ol></section>`;
+  const font = S.bookFont === 'sans' ? "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" : "Georgia,'Times New Roman',serif";
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(title)}</title><style>
     @page{margin:18mm}*{box-sizing:border-box}
-    body{font-family:Georgia,'Times New Roman',serif;color:#161616;background:#fff;max-width:680px;margin:0 auto;padding:0 22px;line-height:1.65;font-size:17px}
+    body{font-family:${font};color:#161616;background:#fff;max-width:680px;margin:0 auto;padding:0 22px;line-height:1.65;font-size:17px}
+    a{color:inherit}
     .cover{min-height:92vh;display:flex;flex-direction:column;justify-content:center;text-align:center;page-break-after:always}
     .cover h1{font-size:44px;line-height:1.15;margin:0 0 18px;font-weight:700}.cover p{margin:4px 0;color:#555}
     section,.part{padding:36px 0;page-break-inside:avoid}.chap{page-break-before:always}
@@ -213,20 +256,14 @@ function bookHTML() {
     table{width:100%;border-collapse:collapse}td{padding:4px 0;color:#333}td:last-child{text-align:right}
     .steps{list-style:none;padding:0}.steps li{padding:3px 0;color:#777}.steps li.ok{color:#161616}
     .reward{font-style:italic;margin-top:18px}
-    blockquote{margin:36px 0 0;padding:0 0 0 18px;border-left:3px solid #161616;font-size:19px}blockquote p{margin:0}cite{display:block;margin-top:6px;font-size:15px;color:#666}
+    blockquote{margin:36px 0 0;padding:0 0 0 18px;border-left:3px solid #161616;font-size:19px}blockquote p{margin:0}cite{display:block;margin-top:6px;font-size:15px;color:#666;font-style:normal}
     .week{margin:0 0 26px}.week h4{margin:0 0 4px;font-size:18px}.week p{margin:4px 0}.week b{display:block;font-size:14px;font-family:system-ui,sans-serif;color:#666;font-weight:600}
     ul.l{padding-left:20px}ul.l li{margin:8px 0}
+    .toc{padding-left:22px}.toc li{margin:8px 0;font-size:18px}.toc a{text-decoration:none}
     .end{text-align:center;padding:80px 0}
   </style></head><body>
   <div class="cover"><p class="kicker">Livre de l'année</p><h1>${e(title)}</h1>${S.name ? `<p>par ${e(S.name)}</p>` : ''}<p>${y}</p><p style="margin-top:40px;font-size:14px">Généré le ${parse(todayStr()).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</p>${quote()}</div>
-  ${S.bookPreface && S.bookPreface.trim() ? `<section class="chap pre"><p class="kicker">Avant de commencer</p><h2>Préface</h2><p>${e(S.bookPreface.trim()).replace(/\n/g, '<br>')}</p></section>` : ''}
-  <div class="part"><h2>Mes objectifs</h2><p>${S.goals.length ? `${S.goals.length} ${plural(S.goals.length, 'objectif', 'objectifs')} : ${S.goals.filter(isComplete).length} atteint${S.goals.filter(isComplete).length > 1 ? 's' : ''}.` : "Aucun objectif n'a encore été enregistré."}</p></div>
-  ${S.goals.map(chapter).join('')}
-  <section class="chap"><p class="kicker">Ce que j'ai appris</p><h2>Mes habitudes</h2>
-    ${ins.length ? `<ul class="l">${ins.map(x => `<li>${e(x)}</li>`).join('')}</ul>` : '<p>Pas encore assez de données pour tirer des conclusions.</p>'}${quote()}</section>
-  ${reviews.length ? `<section class="chap"><p class="kicker">Journal</p><h2>Mes semaines</h2>${reviews.map(k => { const r = S.reviews[k]; return `<div class="week"><h4>Semaine du ${dateFR(k)}${r._rating ? ' · ' + r._rating + '/5' : ''}</h4>${Object.entries(r).filter(([q, v]) => q[0] !== '_' && v && v.trim()).map(([q, v]) => `<p><b>${e(q)}</b>${e(v).replace(/\n/g, '<br>')}</p>`).join('')}</div>`; }).join('')}${quote()}</section>` : ''}
-  ${doneTasks.length ? `<section class="chap"><p class="kicker">Au quotidien</p><h2>Tâches accomplies</h2><p>${doneTasks.length} ${plural(doneTasks.length, 'tâche terminée', 'tâches terminées')}.</p><ul class="l">${doneTasks.slice(-40).map(t => `<li>${e(t.title)}${t.doneAt ? ` <small>(${dateFR(t.doneAt)})</small>` : ''}</li>`).join('')}</ul></section>` : ''}
-  ${S.bookEpilogue && S.bookEpilogue.trim() ? `<section class="chap pre"><p class="kicker">Pour conclure</p><h2>Mot de fin</h2><p>${e(S.bookEpilogue.trim()).replace(/\n/g, '<br>')}</p></section>` : ''}
+  ${tocHTML}${prefaceHTML}${intro}${chapters}${habitsHTML}${journalHTML}${tasksHTML}${epilogueHTML}
   <div class="end">${quote() || '<p>Fin du livre.</p>'}<p style="margin-top:40px;color:#777">À suivre…</p></div></body></html>`;
 }
 function openBook() {
@@ -251,6 +288,10 @@ document.addEventListener('click', ev => {
   else if (a === 'b-rate') { const r = (S.reviews[b.dataset.wk] = S.reviews[b.dataset.wk] || {}); r._rating = r._rating === +b.dataset.v ? undefined : +b.dataset.v; save(); render(); }
   else if (a === 'b-quote-next') { ui.qshift++; render(); }
   else if (a === 'b-quote-del') { S.quotes = (S.quotes || []).filter(x => x.id !== b.dataset.id); save(); render(); }
+  else if (a === 'b-prompt') {
+    const ta = document.getElementById(b.dataset.for); ta.value += (ta.value && !ta.value.endsWith('\n') ? '\n' : '') + b.dataset.t + ' ';
+    ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
   else if (a === 'b-book') openBook();
   else if (a === 'b-book-close') document.getElementById('bookDlg').close();
   else if (a === 'b-book-print') { const w = document.getElementById('bookFrame').contentWindow; w.focus(); w.print(); }
@@ -268,6 +309,9 @@ document.addEventListener('change', ev => {
   const t = ev.target, k = t.dataset.bchange; if (!k) return;
   if (k === 'title') S.bookTitle = t.value.trim();
   if (k === 'quotes') S.bookQuotes = t.checked;
+  if (k === 'goal') { const x = new Set(S.bookExclude || []); t.checked ? x.delete(t.dataset.id) : x.add(t.dataset.id); S.bookExclude = [...x]; save(); render(); return; }
+  if (k === 'sec') { const x = new Set(S.bookOff || []); t.checked ? x.delete(t.dataset.k) : x.add(t.dataset.k); S.bookOff = [...x]; save(); render(); return; }
+  if (k === 'font') S.bookFont = t.value;
   if (k === 'preface') S.bookPreface = t.value;
   if (k === 'epilogue') S.bookEpilogue = t.value;
   save();
